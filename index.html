@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>요양원 한눈에 — 등급·인력 투명 비교</title>
+<style>
+  :root{
+    --bg:#f6f7f9; --card:#fff; --ink:#1c2733; --sub:#5b6b7b; --line:#e5e9ef;
+    --brand:#1f7a5a; --brand-ink:#0f5a40; --warn:#c0392b; --ok:#1f7a5a;
+    --A:#1f7a5a; --B:#3a9e79; --C:#c9a227; --D:#d97a2b; --E:#c0392b; --none:#98a4b0;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:system-ui,-apple-system,"Malgun Gothic","Apple SD Gothic Neo",sans-serif;
+    font-size:16px;line-height:1.5;-webkit-text-size-adjust:100%}
+  header{background:linear-gradient(135deg,#1f7a5a,#0f5a40);color:#fff;padding:22px 18px}
+  .wrap{max-width:900px;margin:0 auto}
+  header h1{margin:0 0 4px;font-size:22px;letter-spacing:-.02em}
+  header p{margin:0;opacity:.9;font-size:14px}
+  .controls{position:sticky;top:0;z-index:5;background:var(--bg);
+    padding:12px 18px;border-bottom:1px solid var(--line)}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  select,input,button{font:inherit;color:var(--ink);background:var(--card);
+    border:1px solid var(--line);border-radius:10px;padding:9px 12px}
+  select:focus,input:focus{outline:2px solid var(--brand)}
+  .btn{background:var(--brand);color:#fff;border:none;cursor:pointer;font-weight:600}
+  .btn.ghost{background:var(--card);color:var(--brand-ink);border:1px solid var(--brand)}
+  .chip{cursor:pointer;user-select:none;font-size:13px;padding:7px 11px;border-radius:999px}
+  .chip.on{background:var(--brand);color:#fff;border-color:var(--brand)}
+  .count{color:var(--sub);font-size:13px;padding:10px 18px 0}
+  main{max-width:900px;margin:0 auto;padding:6px 14px 60px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;
+    padding:14px 16px;margin:10px 0;box-shadow:0 1px 2px rgba(20,40,60,.04)}
+  .card h3{margin:0 0 6px;font-size:17px;letter-spacing:-.01em}
+  .meta{color:var(--sub);font-size:13px;margin-bottom:10px}
+  .badges{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .grade{font-weight:800;color:#fff;border-radius:8px;padding:4px 10px;font-size:14px;min-width:56px;text-align:center}
+  .g-A{background:var(--A)}.g-B{background:var(--B)}.g-C{background:var(--C)}
+  .g-D{background:var(--D)}.g-E{background:var(--E)}.g-none{background:var(--none)}
+  .stat{background:#f0f4f7;border-radius:8px;padding:4px 10px;font-size:13px;color:var(--ink)}
+  .stat b{color:var(--brand-ink)}
+  .ratio-ok{background:#e7f4ee;color:var(--ok)}
+  .ratio-bad{background:#fdeceb;color:var(--warn)}
+  .stat-muted{background:#eef1f4;color:#8794a1}
+  .tip{color:#8794a1;font-size:11px;margin-left:4px;font-weight:400}
+  .official{background:#e7f4ee;color:var(--brand-ink)}
+  .stale{background:#fdeceb;color:var(--warn)}
+  .empty{text-align:center;color:var(--sub);padding:40px 0}
+  .note{max-width:900px;margin:10px auto;padding:0 18px;color:var(--sub);font-size:12px}
+  /* modal */
+  .modal{position:fixed;inset:0;background:rgba(12,22,30,.5);display:none;
+    align-items:center;justify-content:center;padding:18px;z-index:20}
+  .modal.open{display:flex}
+  .sheet{background:#fff;border-radius:16px;max-width:440px;width:100%;padding:20px}
+  .sheet h2{margin:0 0 12px;font-size:19px}
+  .q{margin:14px 0}
+  .q p{margin:0 0 8px;font-weight:600}
+  .opt{display:block;width:100%;text-align:left;margin:6px 0;padding:11px 13px;
+    border:1px solid var(--line);border-radius:10px;background:#fff;cursor:pointer}
+  .opt:hover{border-color:var(--brand)}
+  .result{background:#eef6f2;border:1px solid #cde7db;border-radius:12px;padding:14px;margin-top:8px}
+  .result b{color:var(--brand-ink)}
+  .x{float:right;border:none;background:none;font-size:22px;cursor:pointer;color:var(--sub)}
+  a.gov{color:var(--brand-ink)}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1>요양원 한눈에</h1>
+    <p>공공데이터 기반 · <b>등급</b>=정부 공식평가(2025) · <b>인력비율</b>=현원 기준(법기준 2.1명) · <b>충전율·대기</b>까지.</p>
+  </div>
+</header>
+
+<div class="controls">
+  <div class="wrap">
+    <div class="row">
+      <select id="sido"><option value="">시·도 전체</option></select>
+      <select id="sigungu"><option value="">시·군·구 전체</option></select>
+      <input id="q" placeholder="요양원 이름 검색" style="flex:1;min-width:140px">
+      <button class="btn ghost" id="openWizard">우리 부모 진단</button>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <select id="sort">
+        <option value="grade">정렬: 등급 높은순</option>
+        <option value="ratio">정렬: 인력 여유순(보호사당 적은순)</option>
+        <option value="name">정렬: 이름순</option>
+        <option value="cap">정렬: 정원 큰순</option>
+      </select>
+      <span class="chip" id="fGrade">등급 있는 곳만</span>
+      <span class="chip" id="fRatio">인력기준(2.5명) 충족만</span>
+    </div>
+  </div>
+</div>
+<div class="count wrap" id="count">불러오는 중…</div>
+
+<main id="list"></main>
+<p class="note" id="src"></p>
+
+<div class="modal" id="wizard">
+  <div class="sheet">
+    <button class="x" id="closeWizard">×</button>
+    <h2>우리 부모님, 어디가 맞을까요?</h2>
+    <div id="wizBody"></div>
+  </div>
+</div>
+
+<script>
+const state={all:[],view:[],sido:'',sigungu:'',q:'',sort:'grade',onlyGrade:false,onlyRatio:false};
+const gradeRank={A:5,B:4,C:3,D:2,E:1,'':0,null:0};
+const $=s=>document.querySelector(s);
+
+fetch('./data/care_homes.json').then(r=>r.json()).then(d=>{
+  state.all=d.homes;
+  $('#src').innerHTML='출처: '+d.meta.source+' · '+d.meta.note+
+    ' · <a class="gov" href="https://www.longtermcare.or.kr" target="_blank">원본 조회(건보공단)</a>';
+  buildSido();
+  render();
+}).catch(e=>{$('#count').textContent='데이터 로드 실패: '+e+' (로컬서버로 열어주세요)';});
+
+function buildSido(){
+  const counts={};
+  state.all.forEach(h=>{if(h.sido)counts[h.sido]=(counts[h.sido]||0)+1;});
+  const opts=Object.entries(counts).sort((a,b)=>b[1]-a[1]);
+  $('#sido').insertAdjacentHTML('beforeend',
+    opts.map(([s,n])=>`<option value="${s}">${s} (${n})</option>`).join(''));
+}
+function buildSigungu(){
+  const sel=$('#sigungu');sel.innerHTML='<option value="">시·군·구 전체</option>';
+  if(!state.sido)return;
+  const counts={};
+  state.all.forEach(h=>{if(h.sido===state.sido&&h.sigungu)counts[h.sigungu]=(counts[h.sigungu]||0)+1;});
+  Object.entries(counts).sort((a,b)=>a[0].localeCompare(b[0],'ko')).forEach(([s,n])=>
+    sel.insertAdjacentHTML('beforeend',`<option value="${s}">${s} (${n})</option>`));
+}
+
+function render(){
+  let v=state.all;
+  if(state.sido)v=v.filter(h=>h.sido===state.sido);
+  if(state.sigungu)v=v.filter(h=>h.sigungu===state.sigungu);
+  if(state.q)v=v.filter(h=>h.name.includes(state.q));
+  if(state.onlyGrade)v=v.filter(h=>h.grade);
+  if(state.onlyRatio)v=v.filter(h=>h.ratio_within);
+  v=v.slice().sort(cmp);
+  state.view=v;
+  $('#count').textContent=`${v.length.toLocaleString()}곳`+(state.sido?` · ${state.sido}${state.sigungu?' '+state.sigungu:''}`:' · 전국');
+  const html=v.slice(0,300).map(card).join('');
+  $('#list').innerHTML=html||'<div class="empty">조건에 맞는 요양원이 없습니다.</div>';
+  if(v.length>300)$('#list').insertAdjacentHTML('beforeend',
+    `<div class="empty">상위 300곳 표시 중 · 지역을 좁혀보세요</div>`);
+}
+function cmp(a,b){
+  if(state.sort==='grade')return (gradeRank[b.grade]-gradeRank[a.grade])||((a.ratio??9)-(b.ratio??9));
+  if(state.sort==='ratio')return (a.ratio??99)-(b.ratio??99);
+  if(state.sort==='cap')return b.capacity-a.capacity;
+  return a.name.localeCompare(b.name,'ko');
+}
+function card(h){
+  const g=h.grade||'미평가';
+  const gcls=h.grade?('g-'+h.grade):'g-none';
+  const gyear=h.grade
+    ? (h.grade_stale
+        ? `<span class="stat stale">⚠ ${h.eval_year} 평가(오래됨)</span>`
+        : `<span class="stat official">${h.eval_year} 정부평가</span>`)
+    : `<span class="stat stat-muted">아직 평가 안 받음</span>`;
+  let ratio='';
+  if(h.ratio_flag==='ok'){
+    const basis=h.ratio_basis==='현원'?'현원기준':'정원기준 근사';
+    ratio=`<span class="stat ${h.ratio_within?'ratio-ok':'ratio-bad'}">보호사 1인당 <b>${h.ratio}명</b> ${h.ratio_within?'✓기준내':'⚠기준초과'}<span class="tip">${basis}</span></span>`;
+  }else if(h.ratio_flag==='suspect'){
+    ratio=`<span class="stat stat-muted">인력비율 확인필요<span class="tip">원본 이상치</span></span>`;
+  }else{
+    ratio=`<span class="stat stat-muted">인력정보 미제출</span>`;
+  }
+  const occ = h.hyunwon
+    ? `현원 ${h.hyunwon}/${h.capacity}명${h.occupancy?` (${Math.round(h.occupancy*100)}%)`:''}`
+    : `정원 ${h.capacity}명`;
+  const daegi = h.daegi>0?`<span class="stat">대기 ${h.daegi}명</span>`:'';
+  const score=h.score!=null?`<span class="stat">총점 <b>${h.score}</b></span>`:'';
+  const nurse=h.staff&&h.staff['간호']?`<span class="stat">간호인력 ${h.staff['간호']}명</span>`:'';
+  return `<div class="card">
+    <h3>${h.name}</h3>
+    <div class="meta">${h.region||h.addr} · ${h.type} · ${occ}${h.since?' · '+h.since+'년 지정':''}</div>
+    <div class="badges">
+      <span class="grade ${gcls}">${g}</span>
+      ${gyear}${ratio}${daegi}${score}${nurse}
+    </div>
+  </div>`;
+}
+
+// events
+$('#sido').onchange=e=>{state.sido=e.target.value;state.sigungu='';buildSigungu();render();};
+$('#sigungu').onchange=e=>{state.sigungu=e.target.value;render();};
+$('#q').oninput=e=>{state.q=e.target.value.trim();render();};
+$('#sort').onchange=e=>{state.sort=e.target.value;render();};
+$('#fGrade').onclick=e=>{state.onlyGrade=!state.onlyGrade;e.target.classList.toggle('on');render();};
+$('#fRatio').onclick=e=>{state.onlyRatio=!state.onlyRatio;e.target.classList.toggle('on');render();};
+
+// wizard
+const WIZ=[
+  {q:'장기요양등급이 있으신가요?',a:[
+    ['있다(1~5등급/인지지원)','next'],
+    ['없다 / 모른다','need_grade']]},
+  {q:'지속적인 의료처치(주사·재활·의사 상주)가 필요하신가요?',a:[
+    ['필요하다','hospital'],
+    ['아니다','next2']]},
+  {q:'집에서 가족·방문요양으로 돌봄이 가능한가요?',a:[
+    ['가능하다','home'],
+    ['어렵다 (24시간 돌봄 필요)','nursing']]},
+];
+const OUT={
+  need_grade:['먼저 <b>장기요양등급 신청</b>부터','요양원 입소는 장기요양등급이 있어야 정부지원(시설급여)을 받아요. 국민건강보험공단(1577-1000)에 등급 신청 → 판정 후 다시 진단해 보세요. 당장 돌봄이 급하면 <b>실버타운·유료 요양</b>이나 <b>단기보호</b>를 알아보세요.'],
+  hospital:['<b>요양병원</b>이 맞습니다','의사가 상주하고 의료처치·재활이 되는 곳이에요. (요양원은 의료기관이 아니라 생활·돌봄 중심) 요양병원은 이 목록이 아니라 건강보험심사평가원 병원평가로 비교하세요.'],
+  home:['<b>재가·방문요양</b>부터 고려하세요','집에서 지내며 방문요양·주야간보호를 받는 편이 어르신 정서에 좋고 비용도 낮아요. 상태가 나빠지면 그때 요양원 입소를 고려해도 늦지 않습니다.'],
+  nursing:['<b>요양원(노인요양시설)</b>이 맞습니다','24시간 돌봄이 필요하고 의료처치는 크지 않은 상황에 맞아요. 아래에서 <b>등급 높고 인력 여유 있는</b> 지역 요양원부터 비교해 보세요.'],
+};
+let wstep=0,wpath=[];
+function openWiz(){wstep=0;wpath=[];$('#wizard').classList.add('open');drawWiz();}
+function drawWiz(){
+  const b=$('#wizBody');
+  const node=WIZ[wstep];
+  b.innerHTML=`<div class="q"><p>${node.q}</p>${
+    node.a.map((o,i)=>`<button class="opt" data-go="${o[1]}">${o[0]}</button>`).join('')}</div>`;
+  b.querySelectorAll('.opt').forEach(btn=>btn.onclick=()=>route(btn.dataset.go));
+}
+function route(go){
+  if(go==='next'){wstep=1;return drawWiz();}
+  if(go==='next2'){wstep=2;return drawWiz();}
+  const [t,d]=OUT[go];
+  $('#wizBody').innerHTML=`<div class="result"><p style="margin:0 0 6px;font-size:17px">${t}</p>
+    <div style="color:#3a4a58">${d}</div>
+    ${go==='nursing'?'<button class="btn" id="goList" style="margin-top:12px">지역 요양원 비교하기</button>':''}</div>`;
+  const gl=$('#goList');if(gl)gl.onclick=()=>{closeWiz();$('#sort').value='grade';state.sort='grade';$('#sido').focus();};
+}
+function closeWiz(){$('#wizard').classList.remove('open');}
+$('#openWizard').onclick=openWiz;
+$('#closeWizard').onclick=closeWiz;
+$('#wizard').onclick=e=>{if(e.target.id==='wizard')closeWiz();};
+</script>
+</body>
+</html>

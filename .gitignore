@@ -1,0 +1,11 @@
+# 비밀키 — 절대 커밋 금지
+.env
+.env.*
+*.env
+.env.txt
+# 캐시/원본
+data/*.html
+data/detail.html
+data/api.html
+__pycache__/
+*.pyc

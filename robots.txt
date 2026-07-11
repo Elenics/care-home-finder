@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://elenics.github.io/care-home-finder/sitemap.xml
